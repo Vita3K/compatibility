@@ -1,5 +1,3 @@
-# Modified for Vita3K.
-#
 # Every decision is made by Gemini Flash-Lite now. The script only carries the decisions out and
 # keeps the answers inside what the bot is allowed to do: .github/workflows/script/moderate_issue.py
 #
