@@ -25,7 +25,7 @@ If you want to be a tester and help test games, ask us for write access on our D
     * `When/how will this be fixed?`
     * `This was my childhood game, please get it working.`
  
-These comments will be deleted as soon as we find them.
+These comments will be deleted as soon as we find them. Android reports, requests for game downloads, tech support and begging are also hidden as off-topic automatically by the bot.
 
 ## Report guidelines:
 
@@ -47,6 +47,8 @@ No checks by bots, but be sure to provide screenshots and logs.
 ### For testers
 
 You can remove all old labels and give new ones by writing labels under `# Recommended labels` in the issue comment.
+
+You can also add or remove single labels in plain words, e.g. `This is Playable now` or `Remove the black screen label`.
 
 ## Copyright
 
