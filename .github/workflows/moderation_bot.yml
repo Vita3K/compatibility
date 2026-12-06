@@ -1,5 +1,3 @@
-# this code adapted from https://github.com/xenia-project/game-compatibility/blob/master/.github/workflows/autoclose.yml
-
 # Modified for Vita3K.
 #
 # Every decision is made by Gemini Flash-Lite now. The script only carries the decisions out and
@@ -12,12 +10,6 @@
 #                  list or in plain words. A comment of anybody else is marked as off topic when it
 #                  is about Android, hands out or asks for a game download, or has nothing to do
 #                  with the app.
-#
-# Needs the repository secret GEMINI_API_KEY (the comment scan of log_file_retrieval.yml uses it too).
-# Optional repository variables: GEMINI_MODEL, GEMINI_THINKING_LEVEL, MODERATION_LABEL_AUTHORS
-# (maintainers who can change labels in a comment), MODERATION_HIDE_CATEGORIES (android, copyright,
-# irrelevant, or none).
-# Actions > Compatibility bot > Run workflow tries the bot on an issue or a comment, a dry run by default.
 
 name: Compatibility bot
 
