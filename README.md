@@ -44,11 +44,13 @@ No checks by bots, but be sure to provide screenshots and logs.
 > [!IMPORTANT]
 > When updating your status, please submit screenshots and your log file. In particular, if you wish to change your status to “Playable,” please submit at least three screenshots.
 
-### For testers
+### Updating labels
 
 You can remove all old labels and give new ones by writing labels under `# Recommended labels` in the issue comment.
 
 You can also add or remove single labels in plain words, e.g. `This is Playable now` or `Remove the black screen label`.
+
+The bot checks the request against the screenshots and the log attached to the same comment (attach them to the comment on GitHub, links to other sites are not looked at). The log has to be of the same game. A request without them, or with ones that don't match the labels, changes nothing and is hidden as low quality. “Playable” also needs at least three screenshots: with fewer the labels stay as they are, but the comment is not hidden. Testers' comments are not checked.
 
 ## Copyright
 
