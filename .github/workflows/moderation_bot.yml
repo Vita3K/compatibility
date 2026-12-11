@@ -4,10 +4,11 @@
 #   issues         A new report is checked against the template (title, commit hash, OS / Android,
 #                  recommended labels, duplicates) and closed with the reasons when it is invalid.
 #                  Editing it reopens it once it is valid, and its recommended labels are added.
-#   issue_comment  A maintainer's comment can add or remove labels, with the "Recommended labels"
-#                  list or in plain words. A comment of anybody else is marked as off topic when it
-#                  is about Android, hands out or asks for a game download, or has nothing to do
-#                  with the app.
+#   issue_comment  A comment can add or remove labels, with the "Recommended labels" list or in
+#                  plain words. A maintainer's comment does so as it is. Anybody else has to attach
+#                  screenshots or a log that back the change up, or the comment is hidden as low
+#                  quality. Their comment is also marked as off topic when it is about Android,
+#                  hands out or asks for a game download, or has nothing to do with the app.
 
 name: Compatibility bot
 
