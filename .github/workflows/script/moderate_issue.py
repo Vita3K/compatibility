@@ -212,14 +212,18 @@ answer with the JSON object that was asked for.
   from a phone or tablet (a Vita3K-Android build, an Android version, a Snapdragon / Adreno /
   Mali / Exynos chip). Windows, macOS and Linux are fine. Mentioning Android in passing ("runs
   better than on Android") doesn't make the report an Android one.
-* "labels_section_missing": the report has no "Recommended labels" section at all.
+* "labels_section_missing": the report has no "Recommended labels" heading at all. Never use it
+  when the heading is there, whatever is written under it: labels that are misspelled, unknown
+  or missing are not your problem to report, the bot checks the labels itself.
 
-"labels" holds the labels the reporter asks for in the "Recommended labels" section: every one
-of them that is also a label of the repository (the list is below), spelled exactly as the
-repository spells it, and nothing else. Placeholder lines of the template ("- A?", "- B?", the
-whole bracketed list of status labels) are not requests. You read what the reporter wrote, you
-don't judge the app yourself and you never add a label they didn't ask for. Exactly one of the
-status labels __STATUS_LABELS__ is expected: list what is there, the bot counts them.
+"labels" holds every label the reporter asks for in the "Recommended labels" section, nothing
+else. Capitalisation and spacing don't matter ("Online-only", "online-only" and "ONLINE ONLY"
+are all the label "online-only", "ingame+" is "Ingame +"): write the label as the repository
+spells it when you recognise it, and as the reporter wrote it otherwise, the bot sorts out which
+ones exist. Placeholder lines of the template ("- A?", "- B?", the whole bracketed list of status
+labels) are not requests. You read what the reporter wrote, you don't judge the app yourself and
+you never add a label they didn't ask for. Exactly one of the status labels __STATUS_LABELS__ is
+expected: list what is there, the bot counts them.
 
 "duplicate_of" holds the numbers of the candidate issues that report the same app as this one.
 The serial decides: the same serial is the same app, even when the name is spelled, translated
@@ -285,8 +289,8 @@ whether it asks for that and answer with "label_action":
   answer, most comments don't change labels.
 
 Rules for the labels:
-* Only names from the list of repository labels below, spelled exactly as the repository
-  spells them.
+* Only labels from the list of repository labels below. Capitalisation and spacing don't
+  matter, write them as the repository spells them.
 * "labels_to_remove" only holds labels the issue has right now.
 * A status label is one of __STATUS_LABELS__ and says how far the app runs. Ask for at most one
   of them. A new status in "labels_to_add" is enough, the old one is swapped out for it.
@@ -715,12 +719,17 @@ def label_list(names):
 
 # --------------------------------------------------------------------------- reports
 
-def evaluate_report(verdict, number, candidates, labels):
+def evaluate_report(verdict, number, candidates, labels, body=""):
     """Turns the model's answer into the problems that count, with the safety nets applied."""
     reasons = {}
     for item in verdict.get("problems") or []:
         if isinstance(item, dict) and item.get("code") in REPORT_PROBLEM_CODES:
             reasons.setdefault(item["code"], plain_text(item.get("detail")))
+
+    # The model has called a section missing because of the labels written under it (#4436).
+    # The heading is there, so what is under it is left to the label counting below.
+    if "labels_section_missing" in reasons and re.search(r"recommended\s+labels", body or "", re.IGNORECASE):
+        del reasons["labels_section_missing"]
 
     candidate_numbers = {candidate["number"] for candidate in candidates}
     duplicates = sorted({value for value in (verdict.get("duplicate_of") or [])
@@ -814,14 +823,14 @@ def moderate_issue(number, action):
 
     nonce = secrets.token_hex(8)
     prompt = "\n\n".join([
-        "Labels of the repository, spell them exactly like this:\n" + label_list(labels.offered),
+        "Labels of the repository (capitalisation and spacing don't matter):\n" + label_list(labels.offered),
         "Open issues that carry the same app serial, the candidates for \"duplicate_of\" (may be empty):\n"
         + delimited("CANDIDATES", nonce, "\n".join("#{} {}".format(c["number"], c["title"]) for c in candidates)),
         delimited("REPORT", nonce, "Title: {}\n\nBody:\n{}".format(
             issue.get("title") or "", clip_middle(issue.get("body"), REPORT_CHAR_LIMIT))),
     ])
     verdict = gemini_json(fill(REPORT_INSTRUCTIONS, nonce), prompt, REPORT_SCHEMA)
-    result = evaluate_report(verdict, number, candidates, labels)
+    result = evaluate_report(verdict, number, candidates, labels, issue.get("body") or "")
 
     log("  Report: {}".format(result["summary"] or "-"))
     for warning in result["warnings"]:
@@ -928,7 +937,7 @@ def moderate_comment(number, comment):
     if login.lower() in LABEL_AUTHORS:
         labels = Labels(fetch_repo_label_names())
         prompt = "\n\n".join([
-            "Labels of the repository, spell them exactly like this:\n" + label_list(labels.offered),
+            "Labels of the repository (capitalisation and spacing don't matter):\n" + label_list(labels.offered),
             "Labels the issue has now:\n" + label_list([name for name in current if not is_bot_label(name)]),
             title_block, comment_block,
         ])
