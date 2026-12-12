@@ -3,6 +3,8 @@ name: Compatibility database update
 on:
   push:
   issues:
+    # Only what changes the database: which issues are open, their titles and their labels
+    types: [opened, edited, deleted, transferred, closed, reopened, labeled, unlabeled]
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -11,11 +13,12 @@ concurrency:
 jobs:
   update_compat_db:
     runs-on: ubuntu-latest
+    # Everything comes from the API, the repository isn't checked out
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
-    - uses: actions/checkout@v7
     - name: Generate compatibility database xml file
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         set -euo pipefail
         repo=Vita3K/compatibility
@@ -28,13 +31,29 @@ jobs:
         db_updated_at=$(date -u -d "$updated_at" '+%Y-%m-%d %H:%M:%SZ')
         db_updated_at_old=$(date -u -d "$updated_at" '+%m-%d-%Y %H:%M:%S') # Do not delete this line for keep compatibility
 
-        # 2. Every open issue, without the pull requests
-        gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
-          --jq '.[] | select(.pull_request == null) | {number, title, updated_at, labels: [.labels[].id]}' \
-          | jq -s 'map(
-              (.title | sub("\\s+$"; "")) as $title
-              | . + {title_id: (if ($title | length) > 9 then $title[-10:-1] else $title end),
-                     updated_at: (.updated_at | fromdateiso8601)})' > apps.json
+        # 2. Every open issue, without the pull requests. The pages are fetched 8 at a time:
+        #    the open count (pull requests included) says how many there are, one more page
+        #    covers an issue opened meanwhile, and should that one be full too the rest follow.
+        open_count=$(gh api "repos/$repo" --jq '.open_issues_count')
+        pages=$((open_count / 100 + 2))
+        mkdir -p pages
+        seq 1 "$pages" | xargs -P 8 -I{} sh -c \
+          'gh api "repos/$0/issues?state=open&per_page=100&page=$1" > "pages/$1.json"' "$repo" {}
+        while [ "$(jq 'length' "pages/$pages.json")" -eq 100 ]; do
+          pages=$((pages + 1))
+          gh api "repos/$repo/issues?state=open&per_page=100&page=$pages" > "pages/$pages.json"
+        done
+        # An issue that moved to the next page while the pages were read appears twice
+        for page in $(seq 1 "$pages"); do cat "pages/$page.json"; done \
+          | jq -s 'add
+              | map(select(.pull_request == null) | {number, title, updated_at, labels: [.labels[].id]})
+              | reduce .[] as $app ({seen: {}, apps: []};
+                  if .seen[$app.number | tostring] then . else .seen[$app.number | tostring] = true | .apps += [$app] end)
+              | .apps
+              | map((.title | sub("\\s+$"; "")) as $title
+                  | . + {title_id: (if ($title | length) > 9 then $title[-10:-1] else $title end),
+                         updated_at: (.updated_at | fromdateiso8601)})' > apps.json
+        rm -r pages
         issue_count=$(jq 'length' apps.json)
 
         # 3. The XML, sorted by title ID. Label IDs are those of the labels, an app with no
@@ -100,16 +119,20 @@ jobs:
         cp app_compat_db.xml.zip compat_dbs/
         cp app_compat_db.xml.7z compat_dbs/
 
+    # The release and its tag are made again on this commit, as tcnksm/ghr did with "delete",
+    # but with gh, which comes with the runner instead of being downloaded every time.
+    # gh publishes the new release only once all of its files are uploaded.
     - name: Release compatibility database
-      uses: tcnksm/ghr@v0
       if: github.repository == 'Vita3K/compatibility' && github.ref == 'refs/heads/master'
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag: compat_db
-        path: compat_dbs/
-        delete: true
-        owner: Vita3K
-        repository: compatibility
-        name: Automatic CI generated database
-        body: "Corresponding issue: #${{ env.issue_id_updated }} for App: ${{ env.app_updated_title }}\nLast updated: ${{ env.db_updated_at }}\n<!-- Updated at: ${{ env.db_updated_at_old }} -->"
+      run: |
+        set -euo pipefail
+        if gh release view compat_db > /dev/null 2>&1; then
+          gh release delete compat_db --cleanup-tag --yes
+        fi
+        # A tag left without its release would keep the new release on the old commit
+        gh api --method DELETE "repos/$GH_REPO/git/refs/tags/compat_db" > /dev/null 2>&1 || true
+
+        notes=$(printf 'Corresponding issue: #%s for App: %s\nLast updated: %s\n<!-- Updated at: %s -->' \
+          "$issue_id_updated" "$app_updated_title" "$db_updated_at" "$db_updated_at_old")
+        gh release create compat_db compat_dbs/* --target "$GITHUB_SHA" \
+          --title "Automatic CI generated database" --notes "$notes"
