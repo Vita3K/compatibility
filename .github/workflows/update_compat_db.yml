@@ -10,7 +10,11 @@ concurrency:
 
 jobs:
   update_compat_db:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The scripts are PowerShell, the default shell of the Windows runner this job ran on
+        shell: pwsh
     steps:
     - uses: actions/checkout@v7
     - name: Generate compatibility database xml file
