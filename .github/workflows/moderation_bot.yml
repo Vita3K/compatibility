@@ -9,6 +9,7 @@
 #                  screenshots or a log that back the change up, or the comment is hidden as low
 #                  quality. Their comment is also marked as off topic when it is about Android,
 #                  hands out or asks for a game download, or has nothing to do with the app.
+#                  Spam (malware dressed up as a fix, scams, advertising) is deleted.
 
 name: Compatibility bot
 
@@ -34,7 +35,7 @@ on:
 
 permissions:
   contents: read
-  issues: write # to comment, label, close and reopen issues, and to mark comments as off topic
+  issues: write # to comment, label, close and reopen issues, and to hide or delete comments
 
 jobs:
   automoderation:
@@ -55,5 +56,6 @@ jobs:
           GEMINI_THINKING_LEVEL: ${{ vars.GEMINI_THINKING_LEVEL }}
           MODERATION_LABEL_AUTHORS: ${{ vars.MODERATION_LABEL_AUTHORS }}
           MODERATION_HIDE_CATEGORIES: ${{ vars.MODERATION_HIDE_CATEGORIES }}
+          MODERATION_DELETE_SPAM: ${{ vars.MODERATION_DELETE_SPAM }}
           MODERATION_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
         run: python3 .github/workflows/script/moderate_issue.py
